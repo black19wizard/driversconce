@@ -288,7 +288,7 @@
         horaInicioServicio: 7,
         horaFinServicio: 21,
         margenEntreViajesMin: 30,
-        factorHoraPunta: 1.25,
+        factorHoraPunta: 1.50,
         maxDestinos: 4,
         vehiculo: {
             foto: "auto.jpg",
@@ -391,10 +391,10 @@
         if (!isWeekday) return false;
 
         const totalMinutes = date.getHours() * 60 + date.getMinutes();
-        const morningStart = 7 * 60 + 30;
+        const morningStart = 6 * 60 + 30;
         const morningEnd = 9 * 60 + 30;
-        const eveningStart = 17 * 60 + 30;
-        const eveningEnd = 19 * 60 + 30;
+        const eveningStart = 16 * 60 + 40;
+        const eveningEnd = 20 * 60 + 00;
 
         return (totalMinutes >= morningStart && totalMinutes <= morningEnd) ||
                (totalMinutes >= eveningStart && totalMinutes <= eveningEnd);
