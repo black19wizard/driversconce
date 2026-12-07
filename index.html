@@ -59,13 +59,14 @@
             gap: 10px;
         }
         .vehicle-photo {
-            width: 180px;
-            height: 82px;
-            object-fit: cover;
+            width: 120px;
+            height: 74px;
+            object-fit: contain;
             border-radius: 8px;
             border: 1.5px solid #cbd5e1;
             flex-shrink: 0;
-            background: #e2e8f0;
+            background: #ffffff;
+            padding: 2px;
         }
         .vehicle-model {
             font-size: 0.88rem;
@@ -76,22 +77,45 @@
             font-size: 0.75rem;
             color: var(--muted);
         }
-    .plate-badge {
-    background: #ffffff;
-    border: 2px solid #0f172a;
-    border-top: 9px solid #1d4ed8;
-    border-radius: 8px;
-    padding: 11px 16px 13px;
-    min-width: 132px;
-    font-family: monospace;
-    font-weight: 800;
-    font-size: 1.35rem;
-    letter-spacing: 1.5px;
-    color: #0f172a;
-    white-space: nowrap;
-    text-align: center;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
-}
+        .plate-badge {
+            background: #ffffff;
+            border: 2px solid #0f172a;
+            border-radius: 8px;
+            padding: 11px 16px;
+            min-width: 132px;
+            font-family: monospace;
+            font-weight: 800;
+            font-size: 1.35rem;
+            letter-spacing: 1.5px;
+            color: #0f172a;
+            white-space: nowrap;
+            text-align: center;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+        }
+        @media (max-width: 480px) {
+            .vehicle-card {
+                align-items: center;
+                gap: 8px;
+                padding: 12px 14px;
+            }
+            .vehicle-photo {
+                width: 135px;
+                height: 82px;
+            }
+            .vehicle-model {
+                font-size: 0.84rem;
+            }
+            .vehicle-sub {
+                font-size: 0.7rem;
+            }
+            .plate-badge {
+                font-size: 1.05rem;
+                letter-spacing: 1px;
+                padding: 8px 10px;
+                min-width: 104px;
+            }
+        }
+
         .content { padding: 18px; }
         .form-group { margin-bottom: 14px; position: relative; }
         label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 5px; color: var(--text); }
@@ -155,7 +179,8 @@
         .result-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
         .stat-val { font-size: 1.1rem; font-weight: 700; color: var(--primary); }
         .stat-lbl { font-size: 0.75rem; color: var(--muted); }
-        .traffic-note { font-size: 0.76rem; color: #b45309; background: #fef3c7; padding: 6px 10px; border-radius: 8px; margin-top: 10px; display: none; text-align: center; }
+        .toll-note { font-size: 0.76rem; color: #1e40af; background: #dbeafe; padding: 6px 10px; border-radius: 8px; margin-top: 8px; display: none; text-align: center; }
+        .traffic-note { font-size: 0.76rem; color: #b45309; background: #fef3c7; padding: 6px 10px; border-radius: 8px; margin-top: 8px; display: none; text-align: center; }
         .auto-adjust-note { font-size: 0.8rem; color: #0f172a; background: #e0f2fe; border-left: 3px solid #0284c7; padding: 8px 10px; border-radius: 8px; margin-top: 8px; display: none; }
         .recommendation-box { background: #eff6ff; border-left: 4px solid #2563eb; padding: 11px; border-radius: 8px; font-size: 0.85rem; margin-top: 10px; color: #1e3a8a; }
         .payment-box { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 12px; padding: 14px; margin-bottom: 14px; display: none; }
@@ -177,12 +202,12 @@
     <header>
         <h1>🚖 DriverConce</h1>
         <p>Concepción y alrededores · Cobertura en todo Chile</p>
-        <div class="schedule-badge">🕒 Horario de atención: 06:00 a 22:30 hrs</div>
+        <div class="schedule-badge" id="schedule-badge-display">🕒 Horario de atención: 06:00 a 22:30 hrs</div>
     </header>
 
     <div class="vehicle-card">
         <div class="vehicle-info">
-            <img id="vehicle-photo-display" class="vehicle-photo" src="auto.jpg.avif" alt="Suzuki Ciaz Gris Metálico" onerror="this.style.display='none'">
+            <img id="vehicle-photo-display" class="vehicle-photo" src="auto.jpg" alt="Suzuki Ciaz Gris Metálico" onerror="this.style.display='none'">
             <div>
                 <div class="vehicle-model" id="vehicle-model-display">Suzuki Ciaz</div>
                 <div class="vehicle-sub" id="vehicle-color-display">Gris Metálico · Traslado privado</div>
@@ -210,6 +235,11 @@
         <div id="map"></div>
         <div class="map-hint">💡 Prioridad Concepción y alrededores · Puedes agregar hasta 4 destinos</div>
 
+        <div class="form-group">
+            <label>🛣️ Peajes en la ruta (opcional)</label>
+            <select id="toll-select"></select>
+        </div>
+
         <div id="result-box" class="result-box">
             <div class="result-grid">
                 <div>
@@ -225,6 +255,7 @@
                     <div class="stat-lbl">Total Viaje</div>
                 </div>
             </div>
+            <div id="toll-note" class="toll-note"></div>
             <div id="traffic-note" class="traffic-note"></div>
         </div>
 
@@ -285,11 +316,20 @@
         retencionCancelacion: 1500,
         anticipacionMinimaMin: 30,
         colchonSeguridadMin: 15,
-        horaInicioServicio: 7,
-        horaFinServicio: 21,
+        horaInicioServicio: 6,
+        minutoInicioServicio: 0,
+        horaFinServicio: 22,
+        minutoFinServicio: 30,
         margenEntreViajesMin: 30,
-        factorHoraPunta: 1.50,
+        factorHoraPunta: 1.5,
         maxDestinos: 4,
+        peajes: [
+            { id: "none", label: "Sin peajes en la ruta ($0)", monto: 0 },
+            { id: "cabrero", label: "Peaje Ruta Concepción – Cabrero (+$3.100)", monto: 3100 },
+            { id: "chivilingo", label: "Peaje Ruta 160 / Chivilingo (+$2.700)", monto: 2700 },
+            { id: "itata", label: "Peaje Autopista del Itata / Agua Amarilla (+$5.200)", monto: 5200 },
+            { id: "doble", label: "2 Peajes / Tramo largo (+$6.000)", monto: 6000 }
+        ],
         vehiculo: {
             foto: "auto.jpg",
             modelo: "Suzuki Ciaz",
@@ -304,17 +344,41 @@
         datosBancarios: {
             nombre: "Jose Martinez",
             rut: "15.615.091-6",
-            banco: "Falabella",
+            banco: "Banco Falabella",
             tipoCuenta: "Cuenta Corriente",
             numeroCuenta: "1982-4046-97-1",
             correo: "pagosdriver@gmail.com"
         }
     };
 
+    function pad2(n) {
+        return n < 10 ? "0" + n : "" + n;
+    }
+
+    function getServiceScheduleText() {
+        const start = pad2(CONFIG.horaInicioServicio) + ":" + pad2(CONFIG.minutoInicioServicio);
+        const end = pad2(CONFIG.horaFinServicio) + ":" + pad2(CONFIG.minutoFinServicio);
+        return start + " a " + end + " hrs";
+    }
+
+    document.getElementById('schedule-badge-display').textContent = "🕒 Horario de atención: " + getServiceScheduleText();
     document.getElementById('vehicle-photo-display').src = CONFIG.vehiculo.foto;
     document.getElementById('vehicle-model-display').textContent = CONFIG.vehiculo.modelo;
     document.getElementById('vehicle-color-display').textContent = CONFIG.vehiculo.color;
     document.getElementById('vehicle-plate-display').textContent = CONFIG.vehiculo.patente;
+
+    const tollSelect = document.getElementById('toll-select');
+    CONFIG.peajes.forEach(function (p) {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = p.label;
+        tollSelect.appendChild(opt);
+    });
+
+    function getSelectedToll() {
+        const selectedId = tollSelect.value;
+        return CONFIG.peajes.find(function (p) { return p.id === selectedId; }) || CONFIG.peajes[0];
+    }
 
     let rawRouteData = null;
     let originCoords = null;
@@ -332,18 +396,26 @@
         return copy.toISOString().slice(0, 16);
     }
 
+    function isOutsideServiceHours(date) {
+        const totalMin = date.getHours() * 60 + date.getMinutes();
+        const startMin = CONFIG.horaInicioServicio * 60 + CONFIG.minutoInicioServicio;
+        const endMin = CONFIG.horaFinServicio * 60 + CONFIG.minutoFinServicio;
+        return totalMin < startMin || totalMin > endMin;
+    }
+
     function getMinimumValidPickupDate() {
         const now = new Date();
         let minPickup = new Date(now.getTime() + CONFIG.anticipacionMinimaMin * 60000);
 
-        const hour = minPickup.getHours();
-        const minutes = minPickup.getMinutes();
+        const totalMin = minPickup.getHours() * 60 + minPickup.getMinutes();
+        const startMin = CONFIG.horaInicioServicio * 60 + CONFIG.minutoInicioServicio;
+        const endMin = CONFIG.horaFinServicio * 60 + CONFIG.minutoFinServicio;
 
-        if (hour < CONFIG.horaInicioServicio) {
-            minPickup.setHours(CONFIG.horaInicioServicio, 0, 0, 0);
-        } else if (hour > CONFIG.horaFinServicio || (hour === CONFIG.horaFinServicio && minutes > 0)) {
+        if (totalMin < startMin) {
+            minPickup.setHours(CONFIG.horaInicioServicio, CONFIG.minutoInicioServicio, 0, 0);
+        } else if (totalMin > endMin) {
             minPickup.setDate(minPickup.getDate() + 1);
-            minPickup.setHours(CONFIG.horaInicioServicio, 0, 0, 0);
+            minPickup.setHours(CONFIG.horaInicioServicio, CONFIG.minutoInicioServicio, 0, 0);
         }
 
         return minPickup;
@@ -391,10 +463,10 @@
         if (!isWeekday) return false;
 
         const totalMinutes = date.getHours() * 60 + date.getMinutes();
-        const morningStart = 6 * 60 + 30;
+        const morningStart = 6 * 60 + 20;
         const morningEnd = 9 * 60 + 30;
-        const eveningStart = 16 * 60 + 40;
-        const eveningEnd = 20 * 60 + 00;
+        const eveningStart = 16 * 60 + 30;
+        const eveningEnd = 20 * 60 + 0;
 
         return (totalMinutes >= morningStart && totalMinutes <= morningEnd) ||
                (totalMinutes >= eveningStart && totalMinutes <= eveningEnd);
@@ -680,6 +752,8 @@
         }
     }
 
+    tollSelect.addEventListener('change', validateForm);
+
     document.getElementById('time-mode').addEventListener('change', function (e) {
         document.getElementById('time-label').textContent = e.target.value === 'arrive'
             ? 'Hora a la que necesitas llegar al destino final:'
@@ -705,6 +779,7 @@
         const errorBox = document.getElementById('error-box');
         const recBox = document.getElementById('recommendation-box');
         const payBox = document.getElementById('payment-box');
+        const tollNote = document.getElementById('toll-note');
         const trafficNote = document.getElementById('traffic-note');
         const btnBook = document.getElementById('btn-book');
         const policyAccepted = document.getElementById('accept-policy').checked;
@@ -712,6 +787,7 @@
         errorBox.style.display = 'none';
         recBox.style.display = 'none';
         payBox.style.display = 'none';
+        tollNote.style.display = 'none';
         trafficNote.style.display = 'none';
         btnBook.disabled = true;
 
@@ -737,26 +813,36 @@
             document.getElementById('auto-adjust-note').innerHTML = "⚡ Hora de llegada ajustada a las <strong>" + formatHour(finalTargetTime) + "</strong> considerando hora punta y " + CONFIG.anticipacionMinimaMin + " min de anticipación.";
         }
 
-        let price = 0;
+        let baseTripPrice = 0;
         if (rawRouteData.distKm <= CONFIG.radioMinimoKm) {
-            price = CONFIG.tarifaMinima;
+            baseTripPrice = CONFIG.tarifaMinima;
         } else {
             const calculated = (rawRouteData.distKm * CONFIG.valorKm) + (adjustedDurationMin * CONFIG.valorMinuto);
-            price = Math.max(CONFIG.tarifaMinima, Math.round(calculated / 100) * 100);
+            baseTripPrice = Math.max(CONFIG.tarifaMinima, Math.round(calculated / 100) * 100);
         }
+
+        const selectedToll = getSelectedToll();
+        const totalPrice = baseTripPrice + selectedToll.monto;
 
         currentTrip = {
             distKm: rawRouteData.distKm,
             durationMin: adjustedDurationMin,
-            price: price,
+            basePrice: baseTripPrice,
+            toll: selectedToll,
+            price: totalPrice,
             rushApplied: rush
         };
 
         document.getElementById('res-dist').textContent = rawRouteData.distKm.toFixed(1) + " km";
         document.getElementById('res-time').textContent = adjustedDurationMin + " min";
-        document.getElementById('res-price').textContent = "$" + price.toLocaleString('es-CL');
-        document.getElementById('pay-amount-text').textContent = "$" + price.toLocaleString('es-CL');
+        document.getElementById('res-price').textContent = "$" + totalPrice.toLocaleString('es-CL');
+        document.getElementById('pay-amount-text').textContent = "$" + totalPrice.toLocaleString('es-CL');
         document.getElementById('result-box').style.display = 'block';
+
+        if (selectedToll.monto > 0) {
+            tollNote.style.display = 'block';
+            tollNote.innerHTML = "🛣️ Incluye peaje seleccionado: <strong>+$" + selectedToll.monto.toLocaleString('es-CL') + "</strong> (Tarifa viaje: $" + baseTripPrice.toLocaleString('es-CL') + ")";
+        }
 
         if (rush) {
             trafficNote.style.display = 'block';
@@ -784,11 +870,9 @@
             return;
         }
 
-        const pickupHour = recommendedPickupTime.getHours();
-        const pickupMinutes = recommendedPickupTime.getMinutes();
-        if (pickupHour < CONFIG.horaInicioServicio || pickupHour > CONFIG.horaFinServicio || (pickupHour === CONFIG.horaFinServicio && pickupMinutes > 0)) {
+        if (isOutsideServiceHours(recommendedPickupTime)) {
             errorBox.style.display = 'block';
-            errorBox.innerHTML = "🌙 Nuestro horario de servicio es de <strong>07:00 AM a 21:00 PM</strong>. La hora calculada (" + formatHour(recommendedPickupTime) + ") está fuera de horario.";
+            errorBox.innerHTML = "🌙 Nuestro horario de servicio es de <strong>" + getServiceScheduleText() + "</strong>. La hora calculada (" + formatHour(recommendedPickupTime) + ") está fuera de horario.";
             return;
         }
 
@@ -831,6 +915,9 @@
         }
 
         const gpsLink = originCoords ? "https://maps.google.com/?q=" + originCoords[0] + "," + originCoords[1] : "";
+        const tollLine = currentTrip.toll && currentTrip.toll.monto > 0
+            ? "🛣️ *Peajes:* $" + currentTrip.toll.monto.toLocaleString('es-CL') + " (" + currentTrip.toll.label.split(' (')[0] + ")\n"
+            : "";
 
         const msg = "Hola *DriverConce* 👋, quiero confirmar mi reserva:\n\n" +
                     "👤 *Nombre:* " + name + "\n" +
@@ -840,6 +927,7 @@
                     "🏁 *Destino(s):*\n   " + destText + "\n" +
                     "⏰ *Hora de salida:* " + pickup + "\n" +
                     "📏 *Distancia / Tiempo total:* " + currentTrip.distKm.toFixed(1) + " km (" + currentTrip.durationMin + " min)\n" +
+                    tollLine +
                     "💰 *Total a pagar:* $" + currentTrip.price.toLocaleString('es-CL') + "\n" +
                     "✅ *Condiciones:* Acepto la retención de $" + CONFIG.retencionCancelacion.toLocaleString('es-CL') + " por combustible en caso de cancelar.\n\n" +
                     "📎 *Aquí adjunto mi comprobante de transferencia:*";
