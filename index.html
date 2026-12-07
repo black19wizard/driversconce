@@ -235,11 +235,6 @@
         <div id="map"></div>
         <div class="map-hint">💡 Prioridad Concepción y alrededores · Puedes agregar hasta 4 destinos</div>
 
-        <div class="form-group">
-            <label>🛣️ Peajes en la ruta (opcional)</label>
-            <select id="toll-select"></select>
-        </div>
-
         <div id="result-box" class="result-box">
             <div class="result-grid">
                 <div>
@@ -323,12 +318,22 @@
         margenEntreViajesMin: 30,
         factorHoraPunta: 1.5,
         maxDestinos: 4,
-        peajes: [
-            { id: "none", label: "Sin peajes en la ruta ($0)", monto: 0 },
-            { id: "cabrero", label: "Peaje Ruta Concepción – Cabrero (+$3.100)", monto: 3100 },
-            { id: "chivilingo", label: "Peaje Ruta 160 / Chivilingo (+$2.700)", monto: 2700 },
-            { id: "itata", label: "Peaje Autopista del Itata / Agua Amarilla (+$5.200)", monto: 5200 },
-            { id: "doble", label: "2 Peajes / Tramo largo (+$6.000)", monto: 6000 }
+        rutasConPeaje: [
+            {
+                nombre: "Peaje Ruta 160 (Coronel / Lota / Arauco)",
+                monto: 2700,
+                keywords: ["coronel", "lota", "laraquete", "arauco", "curanilahue", "lebu", "cañete", "canete", "ruta 160", "chivilingo"]
+            },
+            {
+                nombre: "Peaje Ruta Concepción – Cabrero",
+                monto: 3100,
+                keywords: ["cabrero", "monte águila", "monte aguila", "yumbel", "ruta 146", "ruta 148", "florida"]
+            },
+            {
+                nombre: "Peaje Autopista del Itata / Agua Amarilla",
+                monto: 5200,
+                keywords: ["itata", "agua amarilla", "coelemu", "ranguelmo", "chillán", "chillan", "bulnes", "quillón", "quillon"]
+            }
         ],
         vehiculo: {
             foto: "auto.jpg",
@@ -367,17 +372,30 @@
     document.getElementById('vehicle-color-display').textContent = CONFIG.vehiculo.color;
     document.getElementById('vehicle-plate-display').textContent = CONFIG.vehiculo.patente;
 
-    const tollSelect = document.getElementById('toll-select');
-    CONFIG.peajes.forEach(function (p) {
-        const opt = document.createElement('option');
-        opt.value = p.id;
-        opt.textContent = p.label;
-        tollSelect.appendChild(opt);
-    });
+    function calculateAutomaticTolls(validDests) {
+        const originText = (document.getElementById('origin-input').value || "").toLowerCase();
+        const destTexts = validDests.map(function (d) { return (d.address || "").toLowerCase(); });
+        const allText = [originText].concat(destTexts).join(" | ");
 
-    function getSelectedToll() {
-        const selectedId = tollSelect.value;
-        return CONFIG.peajes.find(function (p) { return p.id === selectedId; }) || CONFIG.peajes[0];
+        const matchedTolls = [];
+
+        CONFIG.rutasConPeaje.forEach(function (rule) {
+            const matched = rule.keywords.some(function (kw) {
+                return allText.indexOf(kw.toLowerCase()) !== -1;
+            });
+            if (matched) {
+                matchedTolls.push({ nombre: rule.nombre, monto: rule.monto });
+            }
+        });
+
+        const totalMonto = matchedTolls.reduce(function (sum, item) {
+            return sum + item.monto;
+        }, 0);
+
+        return {
+            monto: totalMonto,
+            items: matchedTolls
+        };
     }
 
     let rawRouteData = null;
@@ -552,6 +570,10 @@
         });
     }
 
+    document.getElementById('origin-input').addEventListener('input', function () {
+        if (rawRouteData) validateForm();
+    });
+
     attachAutocomplete(
         document.getElementById('origin-input'),
         document.getElementById('origin-suggestions'),
@@ -585,6 +607,7 @@
             input.value = dest.address;
             input.addEventListener('input', function () {
                 dest.address = input.value;
+                if (rawRouteData) validateForm();
             });
 
             const suggestions = document.createElement('div');
@@ -663,6 +686,7 @@
                     document.getElementById('origin-input').value = "Mi ubicación actual (GPS)";
                 }
 
+                if (rawRouteData) validateForm();
                 btn.textContent = "✅ Ubicado";
                 btn.disabled = false;
                 setTimeout(function () { btn.textContent = "🎯 Mi GPS"; }, 2000);
@@ -752,8 +776,6 @@
         }
     }
 
-    tollSelect.addEventListener('change', validateForm);
-
     document.getElementById('time-mode').addEventListener('change', function (e) {
         document.getElementById('time-label').textContent = e.target.value === 'arrive'
             ? 'Hora a la que necesitas llegar al destino final:'
@@ -821,14 +843,16 @@
             baseTripPrice = Math.max(CONFIG.tarifaMinima, Math.round(calculated / 100) * 100);
         }
 
-        const selectedToll = getSelectedToll();
-        const totalPrice = baseTripPrice + selectedToll.monto;
+        const validDestsForToll = destinations.filter(function (d) { return d.coords !== null || d.address.trim() !== ""; });
+        const tollCalc = calculateAutomaticTolls(validDestsForToll);
+        const totalPrice = baseTripPrice + tollCalc.monto;
 
         currentTrip = {
             distKm: rawRouteData.distKm,
             durationMin: adjustedDurationMin,
             basePrice: baseTripPrice,
-            toll: selectedToll,
+            tollMonto: tollCalc.monto,
+            tollItems: tollCalc.items,
             price: totalPrice,
             rushApplied: rush
         };
@@ -839,9 +863,10 @@
         document.getElementById('pay-amount-text').textContent = "$" + totalPrice.toLocaleString('es-CL');
         document.getElementById('result-box').style.display = 'block';
 
-        if (selectedToll.monto > 0) {
+        if (tollCalc.monto > 0) {
             tollNote.style.display = 'block';
-            tollNote.innerHTML = "🛣️ Incluye peaje seleccionado: <strong>+$" + selectedToll.monto.toLocaleString('es-CL') + "</strong> (Tarifa viaje: $" + baseTripPrice.toLocaleString('es-CL') + ")";
+            const tollNames = tollCalc.items.map(function (t) { return t.nombre; }).join(" + ");
+            tollNote.innerHTML = "🛣️ Peaje calculado automáticamente: <strong>+$" + tollCalc.monto.toLocaleString('es-CL') + "</strong> (" + tollNames + ")";
         }
 
         if (rush) {
@@ -915,8 +940,11 @@
         }
 
         const gpsLink = originCoords ? "https://maps.google.com/?q=" + originCoords[0] + "," + originCoords[1] : "";
-        const tollLine = currentTrip.toll && currentTrip.toll.monto > 0
-            ? "🛣️ *Peajes:* $" + currentTrip.toll.monto.toLocaleString('es-CL') + " (" + currentTrip.toll.label.split(' (')[0] + ")\n"
+        const tollNames = currentTrip.tollItems && currentTrip.tollItems.length > 0
+            ? currentTrip.tollItems.map(function (t) { return t.nombre; }).join(", ")
+            : "";
+        const tollLine = currentTrip.tollMonto > 0
+            ? "🛣️ *Peajes (automático):* $" + currentTrip.tollMonto.toLocaleString('es-CL') + " (" + tollNames + ")\n"
             : "";
 
         const msg = "Hola *DriverConce* 👋, quiero confirmar mi reserva:\n\n" +
